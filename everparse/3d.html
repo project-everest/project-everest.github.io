@@ -417,6 +417,37 @@ Low*-compatible and native Pulse APIs, including wrapper returns,
 outparameters, copy buffers, and callback diagnostics. It is also part of
 <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">3d-test</span></code> on Pulse-enabled Linux builds.</p>
 </li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--windows_boolean</span></code></p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">BOOLEAN</span></code> (<code class="docutils literal notranslate"><span class="pre">uint8_t</span></code>, from <code class="docutils literal notranslate"><span class="pre">EverParseEndianness.h</span></code>) instead of C
+<code class="docutils literal notranslate"><span class="pre">bool</span></code> for every 3d <code class="docutils literal notranslate"><span class="pre">Bool</span></code> value in the generated public C API:
+validator and wrapper parameters (scalars and pointers), <code class="docutils literal notranslate"><span class="pre">extern</span></code>
+function and probe callback signatures, and output-type fields and setters.
+Any nonzero <code class="docutils literal notranslate"><span class="pre">BOOLEAN</span></code> is read as true; written values are <code class="docutils literal notranslate"><span class="pre">0</span></code> or
+<code class="docutils literal notranslate"><span class="pre">1</span></code>. Off by default; always on with <code class="docutils literal notranslate"><span class="pre">--api</span> <span class="pre">lowstar</span></code>. Under <code class="docutils literal notranslate"><span class="pre">--api</span>
+<span class="pre">pulse</span></code>, a validator with a scalar <code class="docutils literal notranslate"><span class="pre">Bool</span></code> parameter then gets a public
+adapter converting it before calling a static worker.</p>
+<p>The option also selects the pregenerated runtime <code class="docutils literal notranslate"><span class="pre">EverParse.h</span></code>: its
+public helpers (<code class="docutils literal notranslate"><span class="pre">EverParseIsRangeOkay</span></code>, and with <code class="docutils literal notranslate"><span class="pre">--api</span> <span class="pre">lowstar</span></code>
+<code class="docutils literal notranslate"><span class="pre">EverParseIsError</span></code>, <code class="docutils literal notranslate"><span class="pre">EverParseIsSuccess</span></code> and
+<code class="docutils literal notranslate"><span class="pre">EverParseCheckConstraintOk</span></code>) use <code class="docutils literal notranslate"><span class="pre">BOOLEAN</span></code> with this option and C
+<code class="docutils literal notranslate"><span class="pre">bool</span></code> without it. Generated validators call that same
+<code class="docutils literal notranslate"><span class="pre">EverParseIsRangeOkay</span></code> for the 3d <code class="docutils literal notranslate"><span class="pre">is_range_okay</span></code> operator. With
+<code class="docutils literal notranslate"><span class="pre">--api</span> <span class="pre">pulse</span></code>, this runtime lives in
+<code class="docutils literal notranslate"><span class="pre">lib/everparse/3d/runtime/windows_boolean/&lt;backend&gt;/</span></code> rather than
+<code class="docutils literal notranslate"><span class="pre">lib/everparse/3d/runtime/&lt;backend&gt;/</span></code>.</p>
+<p>With this option, no generated C file includes <code class="docutils literal notranslate"><span class="pre">&lt;stdbool.h&gt;</span></code> or uses C
+<code class="docutils literal notranslate"><span class="pre">bool</span></code>. That holds for the files 3d writes itself
+(<code class="docutils literal notranslate"><span class="pre">Module_OutputTypes.c</span></code> and <code class="docutils literal notranslate"><span class="pre">Module_OutputTypesDefs.h</span></code>) and for those
+F*’s Custard backend extracts (<code class="docutils literal notranslate"><span class="pre">Module.c</span></code>, <code class="docutils literal notranslate"><span class="pre">Module.h</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Module_ExternalAPI.h</span></code>, the runtime <code class="docutils literal notranslate"><span class="pre">EverParse.h</span></code>, …). The latter
+are extracted with <code class="docutils literal notranslate"><span class="pre">--custard_c_bool_type</span> <span class="pre">BOOLEAN</span> <span class="pre">--custard_c_true</span> <span class="pre">TRUE</span>
+<span class="pre">--custard_c_false</span> <span class="pre">FALSE</span></code>, so validator code also uses <code class="docutils literal notranslate"><span class="pre">BOOLEAN</span></code>,
+<code class="docutils literal notranslate"><span class="pre">TRUE</span></code> and <code class="docutils literal notranslate"><span class="pre">FALSE</span></code> internally. <code class="docutils literal notranslate"><span class="pre">EverParseEndianness.h</span></code> defines them
+by including <code class="docutils literal notranslate"><span class="pre">&lt;windows.h&gt;</span></code> with MSVC, and as <code class="docutils literal notranslate"><span class="pre">uint8_t</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> and
+<code class="docutils literal notranslate"><span class="pre">0</span></code> otherwise. <code class="docutils literal notranslate"><span class="pre">EverParseEndianness_Windows_NT.h</span></code> always includes
+<code class="docutils literal notranslate"><span class="pre">&lt;windows.h&gt;</span></code>.
+The <code class="docutils literal notranslate"><span class="pre">--no_windows_boolean</span></code> option resets it.</p>
+</li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--complete_wrappers</span></code></p>
 <p id="complete-wrappers-option">For each entrypoint, generate a second wrapper that additionally checks
 that the validator consumed the <em>whole</em> input buffer.</p>
@@ -698,10 +729,12 @@ streams.</p></li>
 <p>By default, 3d copies the matching <code class="docutils literal notranslate"><span class="pre">EverParse.h</span></code> and supporting headers
 into the output directory for both APIs. Add that directory to the
 C include path. With <code class="docutils literal notranslate"><span class="pre">--no_copy_everparse_h</span></code>, instead use the runtime
-directory matching both <code class="docutils literal notranslate"><span class="pre">--api</span></code> and <code class="docutils literal notranslate"><span class="pre">--input_stream</span></code>:</p>
+directory matching <code class="docutils literal notranslate"><span class="pre">--api</span></code>, <code class="docutils literal notranslate"><span class="pre">--windows_boolean</span></code> and <code class="docutils literal notranslate"><span class="pre">--input_stream</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">lowstar</span></code>: <code class="docutils literal notranslate"><span class="pre">lib/everparse/3d/runtime/lowstar/&lt;input_stream_format&gt;</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pulse</span></code>: <code class="docutils literal notranslate"><span class="pre">lib/everparse/3d/runtime/&lt;input_stream_format&gt;</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pulse</span></code> with <code class="docutils literal notranslate"><span class="pre">--windows_boolean</span></code>:
+<code class="docutils literal notranslate"><span class="pre">lib/everparse/3d/runtime/windows_boolean/&lt;input_stream_format&gt;</span></code></p></li>
 </ul>
 <p>These paths are relative to the EverParse package or repository. Also
 include <code class="docutils literal notranslate"><span class="pre">lib/everparse/3d</span></code> for <code class="docutils literal notranslate"><span class="pre">EverParseEndianness.h</span></code>.
